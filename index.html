@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fabulous Passport Photo Tool</title>
+    <!-- Importing html2canvas library for the download functionality -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* --- General & UI Styles --- */
+        :root {
+            --primary-color: #007bff;
+            --light-gray: #f0f2f5;
+            --border-color: #dbe1e8;
+            --text-color: #333;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--light-gray);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            gap: 30px;
+            width: 100%;
+            max-width: 1400px;
+        }
+
+        /* --- Controls Panel (Left Side) --- */
+        .controls {
+            flex: 0 0 350px;
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            height: fit-content;
+        }
+
+        .controls h2 {
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-size: 1.5em;
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--light-gray);
+            padding-bottom: 10px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        /* Input & Select Styling */
+        input[type="file"],
+        input[type="number"],
+        select,
+        .slider {
+            width: 100%;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: #fff;
+            box-sizing: border-box;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input[type="file"] {
+            padding: 5px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.2);
+        }
+        
+        /* Custom File Upload Button */
+        input[type="file"]::file-selector-button {
+            margin-right: 10px;
+            border: none;
+            background: var(--primary-color);
+            padding: 8px 12px;
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+            transition: background-color .2s ease-in-out;
+        }
+
+        input[type="file"]::file-selector-button:hover {
+            background: #0056b3;
+        }
+
+        .size-inputs, .grid-inputs {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        .input-wrapper span {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #888;
+            font-size: 0.9em;
+        }
+
+        /* Slider Styling */
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            background: #e9ecef;
+            outline: none;
+            padding: 0;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s;
+        }
+
+        .slider:hover::-webkit-slider-thumb, .slider:hover::-moz-range-thumb {
+            background: #0056b3;
+        }
+
+        .slider-value {
+            font-weight: 600;
+            min-width: 35px;
+            text-align: right;
+        }
+
+        /* Action Buttons */
+        .actions {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .btn {
+            padding: 12px 15px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.1s;
+            position: relative;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #0069d9;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        /* --- Preview Area (Right Side) --- */
+        .preview-area {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            position: relative; /* For spinner */
+        }
+        
+        #sheet {
+            /* A4 Aspect Ratio: 210mm x 297mm. Using standard 96 DPI for screen */
+            width: 794px; /* 210mm * 96/25.4 */
+            height: 1123px; /* 297mm * 96/25.4 */
+            background-color: #ffffff;
+            border: 0px solid var(--border-color);
+            box-shadow: var(--shadow);
+            padding: 20px; /* Add some padding inside the sheet */
+            box-sizing: border-box;
+            display: grid;
+            justify-content: center;
+            align-content: start;
+        }
+
+        #sheet img {
+            object-fit: cover; /* Ensures the image covers the area without distortion */
+            border: 1px solid #eee; /* Faint border around each photo */
+        }
+        
+        #placeholder-text {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #aaa;
+            font-size: 1.5em;
+            text-align: center;
+            height: 100%;
+        }
+
+        /* --- Spinner for Download --- */
+        .spinner-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.7);
+            display: none; /* Hidden by default */
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: 12px;
+        }
+        .spinner {
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid var(--primary-color);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+
+        /* --- Print Styles --- */
+        @media print {
+            body {
+                padding: 0;
+                margin: 0;
+                background-color: #fff; /* Ensure white background for print */
+            }
+            .controls, .actions, .container > h2, .spinner-overlay {
+                display: none; /* Hide all controls when printing */
+            }
+            .preview-area {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+            }
+            #sheet {
+                width: 100%;
+                height: 100%; /* A4 size is handled by print settings */
+                border: none;
+                box-shadow: none;
+                margin: 0;
+                padding: 1cm; /* Standard print margin */
+                background-color: #fff; /* Explicit white background */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- LEFT: CONTROLS PANEL -->
+        <div class="controls">
+            <h1>Hameed Mughal (0300-7051397)</h1>
+
+            <div class="control-group">
+                <label for="photo-upload">1. Upload Photo</label>
+                <input type="file" id="photo-upload" accept="image/png, image/jpeg">
+            </div>
+
+            <div class="control-group">
+                <label>2. Grid Layout (Rows & Columns)</label>
+                <div class="grid-inputs">
+                    <select id="rows-select">
+                        <option value="1" selected>1 Row</option>
+                        <option value="2">2 Rows</option>
+                        <option value="3">3 Rows</option>
+                        <option value="4">4 Rows</option>
+                        <option value="5">5 Rows</option>
+                        <option value="6">6 Rows</option>
+                        <option value="7">7 Rows</option>
+                        <option value="8">8 Rows</option>
+                    </select>
+                    <select id="cols-select">
+                        <option value="1">1 Column</option>
+                        <option value="2">2 Columns</option>
+                        <option value="3">3 Columns</option>
+                        <option value="4">4 Columns</option>
+                        <option value="5" selected>5 Columns</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>3. Photo Size (inches)</label>
+                <div class="size-inputs">
+                    <div class="input-wrapper">
+                        <input type="number" id="photo-width" value="1.38" step="0.01" min="0.5">
+                        <span>W</span>
+                    </div>
+                    <div class="input-wrapper">
+                        <input type="number" id="photo-height" value="1.77" step="0.01" min="0.5">
+                        <span>H</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label for="spacing-slider">4. Spacing (px)</label>
+                 <div class="slider-group">
+                    <input type="range" id="spacing-slider" class="slider" min="0" max="50" value="12">
+                    <span id="spacing-value" class="slider-value">12px</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>5. Image Adjustments</label>
+                <label for="brightness-slider" style="font-weight:normal; font-size: 0.9em; margin-bottom: 5px;">Brightness</label>
+                <div class="slider-group">
+                    <input type="range" id="brightness-slider" class="slider" min="50" max="200" value="100">
+                    <span id="brightness-value" class="slider-value">100%</span>
+                </div>
+                 <label for="contrast-slider" style="font-weight:normal; font-size: 0.9em; margin-bottom: 5px; margin-top:10px;">Contrast</label>
+                <div class="slider-group">
+                    <input type="range" id="contrast-slider" class="slider" min="50" max="200" value="100">
+                    <span id="contrast-value" class="slider-value">100%</span>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button id="print-btn" class="btn btn-secondary">Print Sheet</button>
+                <button id="download-btn" class="btn btn-primary">Download as JPG</button>
+            </div>
+        </div>
+
+        <!-- RIGHT: PREVIEW AREA -->
+        <div class="preview-area">
+             <div class="spinner-overlay" id="spinner-overlay">
+                <div class="spinner"></div>
+            </div>
+            <div id="sheet">
+                <div id="placeholder-text">
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- DOM Element References ---
+            const photoUpload = document.getElementById('photo-upload');
+            const sheet = document.getElementById('sheet');
+            const placeholderText = document.getElementById('placeholder-text');
+            
+            const rowsSelect = document.getElementById('rows-select');
+            const colsSelect = document.getElementById('cols-select');
+            const photoWidthInput = document.getElementById('photo-width');
+            const photoHeightInput = document.getElementById('photo-height');
+
+            const spacingSlider = document.getElementById('spacing-slider');
+            const spacingValue = document.getElementById('spacing-value');
+            const brightnessSlider = document.getElementById('brightness-slider');
+            const brightnessValue = document.getElementById('brightness-value');
+            const contrastSlider = document.getElementById('contrast-slider');
+            const contrastValue = document.getElementById('contrast-value');
+
+            const printBtn = document.getElementById('print-btn');
+            const downloadBtn = document.getElementById('download-btn');
+            const spinnerOverlay = document.getElementById('spinner-overlay');
+
+            // --- State Variable ---
+            let uploadedImageSrc = null;
+
+            // --- Constants ---
+            const DPI = 96; // Standard screen DPI for inch to pixel conversion
+
+            // --- Core Function: Update Preview ---
+            function updatePreview() {
+                if (!uploadedImageSrc) return;
+
+                // Clear the sheet
+                sheet.innerHTML = '';
+
+                // Get current values from controls
+                const rows = parseInt(rowsSelect.value, 10);
+                const cols = parseInt(colsSelect.value, 10);
+                const totalPhotos = rows * cols;
+                
+                const photoWidthInches = parseFloat(photoWidthInput.value);
+                const photoHeightInches = parseFloat(photoHeightInput.value);
+                const photoWidthPx = photoWidthInches * DPI;
+                const photoHeightPx = photoHeightInches * DPI;
+
+                const spacingPx = spacingSlider.value;
+                const brightness = brightnessSlider.value;
+                const contrast = contrastSlider.value;
+                
+                // Update slider value displays
+                spacingValue.textContent = `${spacingPx}px`;
+                brightnessValue.textContent = `${brightness}%`;
+                contrastValue.textContent = `${contrast}%`;
+                
+                // Apply grid styles to the sheet
+                sheet.style.gridTemplateColumns = `repeat(${cols}, ${photoWidthPx}px)`;
+                sheet.style.gridTemplateRows = `repeat(${rows}, ${photoHeightPx}px)`;
+                sheet.style.gap = `${spacingPx}px`;
+
+                // Create and add photos to the grid
+                for (let i = 0; i < totalPhotos; i++) {
+                    const img = document.createElement('img');
+                    img.src = uploadedImageSrc;
+                    
+                    // Apply styles to each photo
+                    img.style.width = `${photoWidthPx}px`;
+                    img.style.height = `${photoHeightPx}px`;
+                    img.style.filter = `brightness(${brightness}%) contrast(${contrast}%)`;
+                    
+                    sheet.appendChild(img);
+                }
+            }
+
+            // --- Event Listeners ---
+
+            // 1. Photo Upload
+            photoUpload.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        uploadedImageSrc = e.target.result;
+                        placeholderText.style.display = 'none'; // Hide placeholder
+                        updatePreview();
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // 2. Control Changes
+            [rowsSelect, colsSelect, photoWidthInput, photoHeightInput, spacingSlider, brightnessSlider, contrastSlider].forEach(element => {
+                element.addEventListener('input', updatePreview);
+            });
+
+            // 3. Print Button
+            printBtn.addEventListener('click', () => {
+                if (!uploadedImageSrc) {
+                    alert('Please upload a photo first!');
+                    return;
+                }
+                window.print();
+            });
+
+            // 4. Download Button
+            downloadBtn.addEventListener('click', () => {
+                if (!uploadedImageSrc) {
+                    alert('Please upload a photo first!');
+                    return;
+                }
+                spinnerOverlay.style.display = 'flex'; // Show spinner
+
+                // Use html2canvas to capture the #sheet element
+                html2canvas(sheet, {
+                    scale: 2, // Increase scale for higher resolution
+                    useCORS: true, // Important for external images if any
+                    backgroundColor: '#ffffff' // Explicitly set a white background
+                }).then(canvas => {
+                    // Convert canvas to JPG data URL
+                    const image = canvas.toDataURL('image/jpeg', 0.95); // 95% quality
+
+                    // Create a temporary link to trigger the download
+                    const link = document.createElement('a');
+                    link.href = image;
+                    link.download = '0300-7051397.jpg';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    
+                    spinnerOverlay.style.display = 'none'; // Hide spinner
+                }).catch(err => {
+                    console.error('Oops, something went wrong!', err);
+                    alert('Could not generate the image. Please try again.');
+                    spinnerOverlay.style.display = 'none'; // Hide spinner on error
+                });
+            });
+
+            // --- Initial Call (if needed for default values) ---
+            // We wait for user upload, so no initial call is needed.
+        });
+    </script>
+</body>
+</html>
